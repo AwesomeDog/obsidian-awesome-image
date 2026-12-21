@@ -305,7 +305,8 @@ export abstract class ContainerView {
     view[method]("mouseleave", this.mouseleaveImgView as EventListener);
     view[method]("mousedown", this.mousedownImgView as EventListener);
     view[method]("mouseup", this.mouseupImgView as EventListener);
-    view[method]("mousewheel", this.mousewheelViewContainer as EventListener, {passive: true});
+    // Not passive: a trackpad pinch (ctrlKey wheel) must not also zoom the whole Obsidian window.
+    view[method]("wheel", this.mousewheelViewContainer as EventListener, {passive: false});
     if (!add && image.refreshImgInterval) {
       window.clearInterval(image.refreshImgInterval);
       image.refreshImgInterval = null;
@@ -411,6 +412,9 @@ export abstract class ContainerView {
       active.left += offsetSize.offsetX;
       active.top += offsetSize.offsetY;
     } else return;
+    const clamped = ImgUtil.clampToViewport(active, active.left, active.top);
+    active.left = clamped.left;
+    active.top = clamped.top;
     active.imgViewEl.style.setProperty("margin-left", active.left + "px", "important");
     active.imgViewEl.style.setProperty("margin-top", active.top + "px", "important");
   };
@@ -464,8 +468,9 @@ export abstract class ContainerView {
 
   protected mousewheelViewContainer = (event: WheelEvent): void => {
     event.stopPropagation();
-    const wheelDelta = (event as WheelEvent & {wheelDelta?: number}).wheelDelta;
-    this.zoomAndRender((wheelDelta ?? -event.deltaY) > 0 ? 0.1 : -0.1, event);
+    event.preventDefault();
+    const ratio = ImgUtil.wheelZoomRatio(event);
+    if (ratio) this.zoomAndRender(ratio, event);
   };
 
   protected zoomAndRender(

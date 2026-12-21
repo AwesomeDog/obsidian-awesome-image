@@ -2,7 +2,7 @@ import {Notice} from "obsidian";
 import {t} from "../lang/helpers";
 import {OffsetSizeIto} from "../to/commonTo";
 import {ImgCto, ImgInfoIto} from "../to/imgTo";
-import {IMG_VIEW_MIN, ZOOM_FACTOR} from "../conf/constants";
+import {IMG_VIEW_MIN, PAN_MIN_VISIBLE, PINCH_ZOOM_SPEED, WHEEL_ZOOM_MAX_STEP, WHEEL_ZOOM_SPEED, ZOOM_FACTOR} from "../conf/constants";
 
 export class ImgUtil {
   static calculateImgZoomSize(realImg: HTMLImageElement, image: ImgCto): ImgCto {
@@ -71,6 +71,37 @@ export class ImgUtil {
       top: image.top + offsetSize.offsetY * (1 - (ratio ?? 0)),
     });
     return image;
+  }
+
+  /**
+   * Turns a wheel event into the signed ratio that `zoom()` expects, proportional to the scroll amount
+   * (a light trackpad scroll zooms a little, a mouse notch zooms more). Returns 0 for no vertical scroll.
+   */
+  static wheelZoomRatio(event: WheelEvent): number {
+    let delta = event.deltaY;
+    if (event.deltaMode === 1) delta *= 16; // lines
+    else if (event.deltaMode === 2) delta *= window.innerHeight; // pages
+    if (!delta) return 0;
+    const speed = event.ctrlKey ? PINCH_ZOOM_SPEED : WHEEL_ZOOM_SPEED;
+    const maxFactor = 1 + WHEEL_ZOOM_MAX_STEP;
+    const factor = Math.min(maxFactor, Math.max(1 / maxFactor, Math.exp(-delta * speed)));
+    // zoom() maps ratio r to factor 1 + r (r > 0) or 1 / (1 - r) (r < 0); invert that mapping.
+    return factor >= 1 ? factor - 1 : 1 - 1 / factor;
+  }
+
+  /** Clamps a position (margins inside `parent`) so at least PAN_MIN_VISIBLE px of the image stay on screen. */
+  static clampToViewport(image: ImgCto, left: number, top: number): {left: number; top: number} {
+    const parent = (image.imgViewEl.offsetParent ?? image.imgViewEl.parentElement) as HTMLElement | null;
+    const origin = parent?.getBoundingClientRect() ?? {left: 0, top: 0};
+    const viewWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewHeight = document.documentElement.clientHeight || window.innerHeight;
+    const keepX = Math.min(PAN_MIN_VISIBLE, image.curWidth);
+    const keepY = Math.min(PAN_MIN_VISIBLE, image.curHeight);
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    return {
+      left: clamp(left, keepX - image.curWidth - origin.left, viewWidth - keepX - origin.left),
+      top: clamp(top, keepY - image.curHeight - origin.top, viewHeight - keepY - origin.top),
+    };
   }
 
   static transform(image: ImgCto): void {
