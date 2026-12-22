@@ -1,5 +1,12 @@
 export const ZOOM_FACTOR = 0.8;
 export const IMG_VIEW_MIN = 30;
+// Wheel zoom: factor = exp(-delta * speed). Trackpad pinch arrives as ctrlKey wheel events with small deltas.
+export const WHEEL_ZOOM_SPEED = 0.002;
+export const PINCH_ZOOM_SPEED = 0.01;
+// Largest zoom step a single wheel event may cause (mouse wheels can report big deltas).
+export const WHEEL_ZOOM_MAX_STEP = 0.5;
+// While panning, keep at least this many pixels of the image inside the viewport.
+export const PAN_MIN_VISIBLE = 48;
 export const SEPARATOR_SYMBOL = "---";
 
 export const ICONS = [{
